@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITASDK: /home/runner/vitasdk
+      LENIENT: "-Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types -Wno-error=implicit-int"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,25 +36,25 @@ jobs:
         run: |
           export PATH=$VITASDK/bin:$PATH
           git clone --depth 1 https://github.com/re3fork/vitaShaRK
-          make -C vitaShaRK install
+          make -C vitaShaRK CC="arm-vita-eabi-gcc $LENIENT" install
 
       - name: Build vitaGL
         run: |
           export PATH=$VITASDK/bin:$PATH
           git clone --depth 1 https://github.com/re3fork/vitaGL
-          make -C vitaGL HAVE_SHARK=1 NO_DEBUG=1 install
+          make -C vitaGL HAVE_SHARK=1 NO_DEBUG=1 CC="arm-vita-eabi-gcc $LENIENT" install
 
       - name: Build librw
         run: |
           export PATH=$VITASDK/bin:$PATH
           git clone --depth 1 https://github.com/re3fork/librw-vita
-          make -C librw-vita install
+          make -C librw-vita CC="arm-vita-eabi-gcc $LENIENT" CXX="arm-vita-eabi-g++ $LENIENT -fpermissive" install
 
       - name: Build game
         run: |
           export PATH=$VITASDK/bin:$PATH
           mkdir -p build/sce_sys
-          make -j$(nproc) GTAVC.velf
+          make -j$(nproc) CC="arm-vita-eabi-gcc $LENIENT" CXX="arm-vita-eabi-g++ $LENIENT -fpermissive" GTAVC.velf
           vita-make-fself -c -s GTAVC.velf build/eboot.bin
           vita-mksfoex -s TITLE_ID=GTAVICECT -d ATTRIBUTE2=12 "Grand Theft Auto: Vice City" build/sce_sys/param.sfo
           convert icon.jpg -resize 128x128! build/sce_sys/icon0.png
