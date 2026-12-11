@@ -1,0 +1,67 @@
+name: Build Vita VPK
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VITASDK: /home/runner/vitasdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make git cmake p7zip-full curl bzip2 xz-utils python3 imagemagick
+
+      - name: Install VitaSDK
+        run: |
+          curl -fsSL https://github.com/vitasdk/vdpm/releases/latest/download/bootstrap-vitasdk.sh | bash
+          echo "$VITASDK/bin" >> $GITHUB_PATH
+
+      - name: Install SDK packages
+        run: |
+          export PATH=$VITASDK/bin:$PATH
+          for p in sdl2 vita2d mathneon mpg123 openal-soft libsndfile; do
+            vdpm $p || echo "::warning::package $p failed to install"
+          done
+
+      - name: Build vitaShaRK
+        run: |
+          export PATH=$VITASDK/bin:$PATH
+          git clone --depth 1 https://github.com/re3fork/vitaShaRK
+          make -C vitaShaRK install
+
+      - name: Build vitaGL
+        run: |
+          export PATH=$VITASDK/bin:$PATH
+          git clone --depth 1 https://github.com/re3fork/vitaGL
+          make -C vitaGL HAVE_SHARK=1 NO_DEBUG=1 install
+
+      - name: Build librw
+        run: |
+          export PATH=$VITASDK/bin:$PATH
+          git clone --depth 1 https://github.com/re3fork/librw-vita
+          make -C librw-vita install
+
+      - name: Build game
+        run: |
+          export PATH=$VITASDK/bin:$PATH
+          mkdir -p build/sce_sys
+          make -j$(nproc) GTAVC.velf
+          vita-make-fself -c -s GTAVC.velf build/eboot.bin
+          vita-mksfoex -s TITLE_ID=GTAVICECT -d ATTRIBUTE2=12 "Grand Theft Auto: Vice City" build/sce_sys/param.sfo
+          convert icon.jpg -resize 128x128! build/sce_sys/icon0.png
+          cd build && 7z a -tzip ../GTAVC.vpk -r sce_sys eboot.bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GTAVC
+          path: |
+            GTAVC.vpk
+            build/eboot.bin
