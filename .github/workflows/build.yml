@@ -28,9 +28,15 @@ jobs:
       - name: Install SDK packages
         run: |
           export PATH=$VITASDK/bin:$PATH
-          for p in sdl2 vita2d mathneon mpg123 openal-soft libsndfile; do
+          for p in sdl2 vita2d mpg123 openal-soft libsndfile; do
             vdpm $p || echo "::warning::package $p failed to install"
           done
+
+      - name: Build math-neon
+        run: |
+          export PATH=$VITASDK/bin:$PATH
+          git clone --depth 1 https://github.com/Rinnegatamante/math-neon
+          make -C math-neon CC="arm-vita-eabi-gcc $LENIENT" install
 
       - name: Build vitaShaRK
         run: |
